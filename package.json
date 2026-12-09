@@ -1,0 +1,10 @@
+{
+  "name": "gastro-catalog",
+  "private": true,
+  "description": "Каталог товарів з прайсу xlsx (GitHub Pages) + AI-аналіз через n8n",
+  "scripts": {
+    "build:demo": "node tools/build-catalog.js Blank_zamovlennya_Silena.xlsx",
+    "serve": "npx --yes http-server -p 8080 -c-1 ."
+  },
+  "devDependencies": { "jszip": "^3.10.1", "xlsx": "^0.18.5" }
+}

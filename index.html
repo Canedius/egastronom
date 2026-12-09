@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>egastronom — каталог товарів</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700&family=Playfair+Display:wght@700&family=Oswald:wght@500;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="assets/styles.css">
+</head>
+<body>
+
+  <header class="header">
+    <div class="wrap header-row">
+      <a class="logo" href="./">egastronom</a>
+      <label class="search">
+        <input id="q" type="search" placeholder="пошук товарів" autocomplete="off">
+        <svg viewBox="0 0 24 24" width="18" height="18"><circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="M20 20l-4-4" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+      </label>
+      <button class="btn btn-teal" id="openUpload" type="button">
+        <svg viewBox="0 0 24 24" width="18" height="18"><path d="M12 16V4m0 0l-5 5m5-5l5 5M4 20h16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        Завантажити прайс
+      </button>
+      <button class="icon-btn hdr-count" id="openFav" type="button" title="Обране">
+        <svg viewBox="0 0 24 24" width="22" height="22"><path d="M12 20s-7-4.4-9.3-8.6C1.2 8.6 2.9 5 6.3 5c2 0 3.3 1.1 3.9 2.2h3.6C14.4 6.1 15.7 5 17.7 5c3.4 0 5.1 3.6 3.6 6.4C19 15.6 12 20 12 20z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>
+        <b id="favCount" hidden>0</b>
+      </button>
+      <button class="cart" id="openCart" type="button">
+        <svg viewBox="0 0 24 24" width="24" height="24"><path d="M3 4h2l2.2 10.4a2 2 0 002 1.6h7.6a2 2 0 002-1.5L20.5 8H6.2" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><circle cx="9.5" cy="19.5" r="1.4" fill="currentColor"/><circle cx="17" cy="19.5" r="1.4" fill="currentColor"/></svg>
+        <b id="cartCount" hidden>0</b><span>Кошик</span>
+      </button>
+      <button class="icon-btn" id="openSettings" type="button" hidden title="Налаштування цін і AI">
+        <svg viewBox="0 0 24 24" width="22" height="22"><path d="M12 15a3 3 0 100-6 3 3 0 000 6z" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>
+      </button>
+    </div>
+  </header>
+
+  <main class="wrap main">
+    <aside class="sidebar" id="sidebar">
+      <div class="side-title">Категорії</div>
+      <ul id="cats" class="cats"></ul>
+    </aside>
+
+    <section class="content">
+      <div class="toolbar">
+        <h1 id="title">Каталог</h1>
+        <div class="tools">
+          <label class="chk"><input type="checkbox" id="fFav"> обране</label>
+          <label class="chk"><input type="checkbox" id="fPhoto"> з фото</label>
+          <label class="chk"><input type="checkbox" id="fPrice"> з ціною</label>
+          <select id="sort">
+            <option value="">за прайсом</option>
+            <option value="price-asc">дешевші</option>
+            <option value="price-desc">дорожчі</option>
+            <option value="name">за назвою</option>
+          </select>
+        </div>
+      </div>
+
+      <div id="mappingBar" class="mapping" hidden></div>
+
+      <div id="empty" class="empty" hidden>
+        <div class="drop" id="dropBig">
+          <div class="drop-ico">xlsx</div>
+          <p><b>Перетягніть прайс сюди</b> або натисніть «Завантажити прайс».</p>
+          <p class="muted">AI визначить колонки (назва, ціна, шт/ящ, артикул, штрихкод), а фото з файлу підставляться в картки.</p>
+        </div>
+      </div>
+
+      <div id="grid" class="grid"></div>
+      <div class="more-wrap"><button class="btn btn-outline" id="more" hidden>Показати ще</button></div>
+    </section>
+  </main>
+
+  <!-- Завантаження -->
+  <dialog id="dlgUpload" class="dlg">
+    <form method="dialog" class="dlg-head"><h2>Новий прайс</h2><button class="x" aria-label="Закрити">×</button></form>
+    <label class="drop" id="drop">
+      <input type="file" id="file" accept=".xlsx,.xlsm,.xls" hidden>
+      <div class="drop-ico">xlsx</div>
+      <p><b>Оберіть файл</b> або перетягніть сюди</p>
+    </label>
+    <ol class="steps" id="steps" hidden></ol>
+  </dialog>
+
+  <!-- Налаштування -->
+  <dialog id="dlgSettings" class="dlg">
+    <form method="dialog" class="dlg-head"><h2>Налаштування</h2><button class="x" aria-label="Закрити">×</button></form>
+    <div class="form">
+      <fieldset>
+        <legend>Ціни</legend>
+        <label>Курс євро, грн <input type="number" step="0.01" min="0" id="sEur"></label>
+        <label>«Ціна від 1 ящ» = прайс × <input type="number" step="0.01" min="0" id="sK1"></label>
+        <label>«Ціна від 10 ящ» = прайс × <input type="number" step="0.01" min="0" id="sK10"></label>
+        <label>Поріг другої ціни, ящиків <input type="number" step="1" min="1" id="sTier"></label>
+      </fieldset>
+      <fieldset>
+        <legend>AI-аналіз (n8n)</legend>
+        <label>Webhook URL <input type="url" id="sHook" placeholder="https://…/webhook/price-analyze"></label>
+        <label class="chk"><input type="checkbox" id="sUseAi"> аналізувати через AI (інакше — локально)</label>
+      </fieldset>
+      <fieldset>
+        <legend>Завантажені прайси</legend>
+        <ul id="sources" class="src-list"></ul>
+      </fieldset>
+      <div class="form-actions"><button class="btn btn-teal" id="saveSettings" type="button">Зберегти</button></div>
+    </div>
+  </dialog>
+
+  <!-- Кошик -->
+  <dialog id="dlgCart" class="dlg dlg-wide">
+    <form method="dialog" class="dlg-head"><h2>Кошик</h2><button class="x" aria-label="Закрити">×</button></form>
+    <div id="cartBody"></div>
+    <div class="form" id="cartForm">
+      <fieldset class="client">
+        <legend>Замовник</legend>
+        <label>Ім'я / компанія <input type="text" id="cName" autocomplete="organization"></label>
+        <label>Телефон <input type="tel" id="cPhone" autocomplete="tel"></label>
+        <label>Коментар <input type="text" id="cNote"></label>
+      </fieldset>
+      <div class="form-actions">
+        <button class="btn btn-outline" id="cartClear" type="button">Очистити</button>
+        <button class="btn btn-teal" id="cartExport" type="button">
+          <svg viewBox="0 0 24 24" width="18" height="18"><path d="M12 4v12m0 0l-5-5m5 5l5-5M4 20h16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          Вигрузити в Excel
+        </button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Збільшене фото -->
+  <dialog id="dlgPhoto" class="lightbox">
+    <button class="x" id="photoClose" aria-label="Закрити">×</button>
+    <img id="photoImg" alt="">
+    <div class="lightbox-name" id="photoName"></div>
+  </dialog>
+
+  <div class="toast" id="toast" hidden></div>
+
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+  <script src="assets/parser.js"></script>
+  <script src="assets/app.js"></script>
+</body>
+</html>

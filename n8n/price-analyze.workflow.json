@@ -1,0 +1,148 @@
+{
+  "name": "Прайс xlsx → AI схема колонок (egastronom)",
+  "nodes": [
+    {
+      "id": "wh",
+      "name": "Webhook price-analyze",
+      "webhookId": "5f3b8c1e-2a47-4d9b-9e61-0c7a4e2b9d13",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [0, 0],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "price-analyze",
+        "responseMode": "responseNode",
+        "options": { "allowedOrigins": "*" }
+      }
+    },
+    {
+      "id": "if",
+      "name": "Є зразок?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [220, 0],
+      "parameters": {
+        "conditions": {
+          "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "loose", "version": 2 },
+          "conditions": [
+            {
+              "id": "c1",
+              "leftValue": "={{ $json.body.sample.sheets }}",
+              "rightValue": "",
+              "operator": { "type": "array", "operation": "notEmpty", "singleValue": true }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "llm",
+      "name": "AI визначає колонки",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "onError": "continueErrorOutput",
+      "position": [460, -100],
+      "parameters": {
+        "promptType": "define",
+        "text": "=Файл: {{ $json.body.fileName }}\n\nЗразок аркушів (r — номер рядка Excel, cells — клітинки за літерами колонок, imageColumns — у яких колонках є фото):\n{{ JSON.stringify($json.body.sample) }}",
+        "hasOutputParser": true,
+        "messages": {
+          "messageValues": [
+            {
+              "type": "SystemMessagePromptTemplate",
+              "message": "Ти аналізуєш прайс-листи українських оптових постачальників продуктів (xlsx). Тобі дають перші рядки кожного аркуша. Треба визначити, в яких колонках що лежить, щоб програма потім сама зібрала картки всіх товарів.\n\nПоверни для кожного аркуша з товарами:\n- sheet — точна назва аркуша з вхідних даних;\n- headerRow — номер рядка заголовків (0, якщо заголовків нема);\n- firstDataRow — номер першого рядка з товаром або категорією після заголовків;\n- currency — валюта ціни, яку ти обрав: UAH, EUR або USD;\n- priceUnit — за що ціна: зазвичай \"шт\" (або \"кг\", якщо ціна за кг);\n- columns — ЛІТЕРИ колонок (\"A\", \"F\"…) або \"\" якщо такого поля нема: name (назва товару), price (ціна), oldPrice (стара ціна до знижки), unit (одиниця: шт/кг), sku (артикул/код товару постачальника), barcode (штрихкод EAN, 8–14 цифр), pack (кількість штук у ящику), weight (вага/об'єм окремою колонкою), stock (залишок/наявність), status (статус, акції, примітки, стікери типу «НОВИНКА», «ТОП»), expiry (термін придатності), brand (торгова марка окремою колонкою), category (категорія/вид товару, якщо вона в кожному рядку окремою колонкою).\n\nПравила:\n1. Визначай колонки за ДАНИМИ в рядках товарів, а не лише за підписами заголовків: у деяких прайсах заголовки зсунуті на 1–2 колонки відносно даних (об'єднані клітинки). Наприклад, якщо заголовок «Ціна1» стоїть у G, а числа цін у товарах лежать у J — бери J.\n2. price — ціна за штуку. Якщо є і ціна за штуку, і за ящик — бери за штуку. Якщо є ціна в євро і в гривнях — бери гривні (UAH). Якщо тільки євро — бери її і currency = EUR. Якщо валюта не підписана, оціни за величиною: продукти по 1–5 за упаковку (сир 150 г за 1.29) — це EUR, по 20–500 — UAH.\n3. Не плутай: № п/п (1, 2, 3…) — це не артикул і не ціна; код УКТ ЗЕД (10 цифр, напр. 1602493000) — це не артикул і не штрихкод; «Вільний залишок» — це stock, не ціна.\n4. name — колонка з повними назвами товарів (найдовший текст).\n5. Рядки, де заповнена лише одна клітинка з текстом, — це категорії; вони не впливають на вибір колонок.\n6. Колонку з фото (imageColumns) не призначай жодному полю.\n7. Аркуші без товарів (порожні, службові) не повертай.\n8. note — одне коротке речення українською про особливості файлу (напр. «ціни в євро», «заголовки зсунуті»)."
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "model",
+      "name": "OpenAI gpt-5-mini",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [400, 160],
+      "parameters": {
+        "model": { "__rl": true, "mode": "id", "value": "gpt-5-mini" },
+        "options": { "reasoningEffort": "low", "timeout": 90000, "maxRetries": 2 }
+      }
+    },
+    {
+      "id": "parser",
+      "name": "Схема колонок (JSON)",
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [600, 160],
+      "parameters": {
+        "schemaType": "manual",
+        "autoFix": true,
+        "inputSchema": "{\n  \"type\": \"object\",\n  \"required\": [\"sheets\", \"note\"],\n  \"properties\": {\n    \"note\": { \"type\": \"string\" },\n    \"sheets\": {\n      \"type\": \"array\",\n      \"items\": {\n        \"type\": \"object\",\n        \"required\": [\"sheet\", \"headerRow\", \"firstDataRow\", \"currency\", \"priceUnit\", \"columns\"],\n        \"properties\": {\n          \"sheet\": { \"type\": \"string\" },\n          \"headerRow\": { \"type\": \"integer\", \"minimum\": 0 },\n          \"firstDataRow\": { \"type\": \"integer\", \"minimum\": 1 },\n          \"currency\": { \"type\": \"string\", \"enum\": [\"UAH\", \"EUR\", \"USD\"] },\n          \"priceUnit\": { \"type\": \"string\" },\n          \"columns\": {\n            \"type\": \"object\",\n            \"required\": [\"name\", \"price\"],\n            \"properties\": {\n              \"name\": { \"type\": \"string\" },\n              \"price\": { \"type\": \"string\" },\n              \"oldPrice\": { \"type\": \"string\" },\n              \"unit\": { \"type\": \"string\" },\n              \"sku\": { \"type\": \"string\" },\n              \"barcode\": { \"type\": \"string\" },\n              \"pack\": { \"type\": \"string\" },\n              \"weight\": { \"type\": \"string\" },\n              \"stock\": { \"type\": \"string\" },\n              \"status\": { \"type\": \"string\" },\n              \"expiry\": { \"type\": \"string\" },\n              \"brand\": { \"type\": \"string\" },\n              \"category\": { \"type\": \"string\" }\n            }\n          }\n        }\n      }\n    }\n  }\n}"
+      }
+    },
+    {
+      "id": "ok",
+      "name": "Відповісти схемою",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [760, -160],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ sheets: $json.output.sheets, note: $json.output.note, source: 'ai' }) }}",
+        "options": { "responseCode": 200 }
+      }
+    },
+    {
+      "id": "err",
+      "name": "Помилка AI → 502",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [760, 0],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ error: 'AI не зміг розібрати прайс', detail: $json.error && $json.error.message ? $json.error.message : String($json.error || '') }) }}",
+        "options": { "responseCode": 502 }
+      }
+    },
+    {
+      "id": "bad",
+      "name": "Немає зразка → 400",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [460, 140],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ error: 'Очікую JSON { fileName, sample: { sheets: [...] } }' }) }}",
+        "options": { "responseCode": 400 }
+      }
+    }
+  ],
+  "connections": {
+    "Webhook price-analyze": { "main": [[{ "node": "Є зразок?", "type": "main", "index": 0 }]] },
+    "Є зразок?": {
+      "main": [
+        [{ "node": "AI визначає колонки", "type": "main", "index": 0 }],
+        [{ "node": "Немає зразка → 400", "type": "main", "index": 0 }]
+      ]
+    },
+    "AI визначає колонки": {
+      "main": [
+        [{ "node": "Відповісти схемою", "type": "main", "index": 0 }],
+        [{ "node": "Помилка AI → 502", "type": "main", "index": 0 }]
+      ]
+    },
+    "OpenAI gpt-5-mini": {
+      "ai_languageModel": [
+        [
+          { "node": "AI визначає колонки", "type": "ai_languageModel", "index": 0 },
+          { "node": "Схема колонок (JSON)", "type": "ai_languageModel", "index": 0 }
+        ]
+      ]
+    },
+    "Схема колонок (JSON)": {
+      "ai_outputParser": [[{ "node": "AI визначає колонки", "type": "ai_outputParser", "index": 0 }]]
+    }
+  },
+  "settings": { "timezone": "Europe/Kyiv", "executionOrder": "v1" }
+}
