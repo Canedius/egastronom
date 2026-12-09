@@ -1,0 +1,250 @@
+{
+  "name": "Прайс → загальні групи категорій (egastronom)",
+  "nodes": [
+    {
+      "id": "wh",
+      "name": "Webhook price-groups",
+      "webhookId": "8c2d4e6f-1a3b-4c5d-9e7f-2b4d6f8a0c13",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "price-groups",
+        "responseMode": "responseNode",
+        "options": {
+          "allowedOrigins": "*"
+        }
+      }
+    },
+    {
+      "id": "if",
+      "name": "Є категорії?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        220,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "c1",
+              "leftValue": "={{ $json.body.categories }}",
+              "rightValue": "",
+              "operator": {
+                "type": "array",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "llm",
+      "name": "AI зводить у групи",
+      "type": "@n8n/n8n-nodes-langchain.chainLlm",
+      "typeVersion": 1.9,
+      "onError": "continueErrorOutput",
+      "position": [
+        460,
+        -100
+      ],
+      "parameters": {
+        "promptType": "define",
+        "text": "=Файл: {{ $json.body.fileName }}\n\ngroups: {{ JSON.stringify($json.body.groups) }}\n\nКатегорії з прикладами товарів:\n{{ JSON.stringify($json.body.categories) }}",
+        "hasOutputParser": true,
+        "messages": {
+          "messageValues": [
+            {
+              "type": "SystemMessagePromptTemplate",
+              "message": "Ти — товарознавець оптового продуктового порталу. Тобі дають категорії з прайсу постачальника, для кожної — кілька прикладів товарів. Познач кожну категорію однією загальною групою з наданого списку groups (рівно так, як вона написана).\n\nПравила:\n1. Дивись на ТОВАРИ, а не на назву категорії: категорія може бути брендом («ARMANDO», «GULLON»), фасуванням («0,2 кг», «ml») або країною.\n2. Якщо в категорії товари різних типів (напр. «Без категорії», «!НОВИНКИ», «Акція») — постав групу, до якої належить більшість, або «Інше», якщо більшості немає.\n3. Напої з кавовим смаком — «Напої»; кава в зернах, мелена, розчинна, капсули, чай, какао — «Кава і чай».\n4. Сири (тверді, крем-сири, з пліснявою) — «Сири»; молоко, вершки, йогурти, масло — «Молочні продукти».\n5. Консервована риба, тунець, оливки, овочі, фрукти в банках, паштети з риби — «Консервація»; ковбаси, хамон, салямі, сосиски, м'ясні паштети — «М'ясо і ковбаси».\n6. Соуси, олія, оцет, спеції, цукор, сіль — «Олія, соуси, спеції». Макарони, крупи, борошно, пластівці, хліб, лаваш — «Макарони, крупи, хліб».\n7. Поверни кожну категорію з вхідних даних рівно один раз, назву категорії — без змін."
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "model",
+      "name": "OpenAI gpt-5-mini",
+      "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+      "typeVersion": 1.3,
+      "position": [
+        400,
+        160
+      ],
+      "parameters": {
+        "model": {
+          "__rl": true,
+          "mode": "id",
+          "value": "gpt-5-mini"
+        },
+        "options": {
+          "reasoningEffort": "low",
+          "timeout": 90000,
+          "maxRetries": 2
+        }
+      }
+    },
+    {
+      "id": "parser",
+      "name": "Групи (JSON)",
+      "type": "@n8n/n8n-nodes-langchain.outputParserStructured",
+      "typeVersion": 1.3,
+      "position": [
+        600,
+        160
+      ],
+      "parameters": {
+        "schemaType": "manual",
+        "autoFix": true,
+        "inputSchema": "{\n  \"type\": \"object\",\n  \"required\": [\n    \"map\"\n  ],\n  \"properties\": {\n    \"map\": {\n      \"type\": \"array\",\n      \"items\": {\n        \"type\": \"object\",\n        \"required\": [\n          \"category\",\n          \"group\"\n        ],\n        \"properties\": {\n          \"category\": {\n            \"type\": \"string\"\n          },\n          \"group\": {\n            \"type\": \"string\"\n          }\n        }\n      }\n    }\n  }\n}"
+      }
+    },
+    {
+      "id": "ok",
+      "name": "Відповісти групами",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        760,
+        -160
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ map: $json.output.map, source: 'ai' }) }}",
+        "options": {
+          "responseCode": 200
+        }
+      }
+    },
+    {
+      "id": "err",
+      "name": "Помилка AI → 502",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        760,
+        0
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ error: 'AI не зміг згрупувати категорії', detail: $json.error && $json.error.message ? $json.error.message : String($json.error || '') }) }}",
+        "options": {
+          "responseCode": 502
+        }
+      }
+    },
+    {
+      "id": "bad",
+      "name": "Немає категорій → 400",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        460,
+        140
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ error: 'Очікую JSON { fileName, groups: [...], categories: [{ name, samples }] }' }) }}",
+        "options": {
+          "responseCode": 400
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Webhook price-groups": {
+      "main": [
+        [
+          {
+            "node": "Є категорії?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Є категорії?": {
+      "main": [
+        [
+          {
+            "node": "AI зводить у групи",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Немає категорій → 400",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI зводить у групи": {
+      "main": [
+        [
+          {
+            "node": "Відповісти групами",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Помилка AI → 502",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "OpenAI gpt-5-mini": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI зводить у групи",
+            "type": "ai_languageModel",
+            "index": 0
+          },
+          {
+            "node": "Групи (JSON)",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Групи (JSON)": {
+      "ai_outputParser": [
+        [
+          {
+            "node": "AI зводить у групи",
+            "type": "ai_outputParser",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "timezone": "Europe/Kyiv",
+    "executionOrder": "v1"
+  }
+}

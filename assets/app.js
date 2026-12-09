@@ -14,7 +14,7 @@
   const saveSettings = () => localStorage.setItem('gc.settings', JSON.stringify(settings));
 
   // ---------- стан ----------
-  const state = { sources: [], active: 'all', cat: '', q: '', photo: false, priced: false, fav: false, sort: '', shown: PAGE };
+  const state = { sources: [], active: 'all', group: '', cat: '', q: '', photo: false, priced: false, fav: false, sort: '', shown: PAGE };
 
   // ---------- обране й кошик (без реєстрації — у браузері) ----------
   const load = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) || d; } catch (e) { return d; } };
@@ -23,7 +23,7 @@
   const cart = load('gc.cart', {}); // key → {qty, p: знімок товару}
   const saveFav = () => { localStorage.setItem('gc.fav', JSON.stringify([...fav])); updateCounts(); };
   const saveCart = () => { localStorage.setItem('gc.cart', JSON.stringify(cart)); updateCounts(); };
-  const snap = (p) => ({ name: p.name, sku: p.sku || '', barcode: p.barcode || '', perBox: p.perBox || null, unit: p.unit || 'шт', price: p.price, currency: p.currency || 'UAH' });
+  const snap = (p) => ({ name: p.name, sku: p.sku || '', barcode: p.barcode || '', perBox: p.perBox || null, unit: unitOf(p), price: p.price, currency: p.currency || 'UAH' });
   const cardIdx = new Map(); // key → товар на екрані
   function updateCounts() {
     const n = Object.keys(cart).length; const c = $('#cartCount'); c.textContent = n; c.hidden = !n;
@@ -54,7 +54,9 @@
   const tierPrice = (p, boxes) => { const b = priceUah(p); if (b == null) return null; return Math.round(b * (boxes >= settings.tier ? settings.k10 : settings.k1) * 100) / 100; };
 
   // ---------- джерела ----------
-  const allProducts = () => state.sources.flatMap((s) => s.products.map((p) => Object.assign(p, { _src: s.id })));
+  // загальна група: перші слова назви → рішення AI по категорії → правила (assets/groups.js)
+  const withGroup = (p, s) => { p._src = s.id; if (!p.group) p.group = Groups.groupOf(p.name, p.category, s.groupMap); return p; };
+  const allProducts = () => state.sources.flatMap((s) => s.products.map((p) => withGroup(p, s)));
   const activeProducts = () => (state.active === 'all' ? allProducts() : (state.sources.find((s) => s.id === state.active) || { products: [] }).products.map((p) => Object.assign(p, { _src: state.active })));
 
   function renderSources() {
@@ -68,17 +70,27 @@
 
   function renderCats() {
     const list = activeProducts();
-    const counts = new Map();
-    list.forEach((p) => counts.set(p.category, (counts.get(p.category) || 0) + 1));
-    const order = state.active === 'all' ? [...counts.keys()] : (state.sources.find((s) => s.id === state.active) || {}).categories || [...counts.keys()];
-    if (state.cat && !counts.has(state.cat)) state.cat = '';
-    $('#cats').innerHTML = `<li data-cat="" class="${state.cat ? '' : 'on'}"><span>Усі товари</span><span class="n">${list.length}</span></li>` +
-      order.filter((c) => counts.has(c)).map((c) => `<li data-cat="${esc(c)}" class="${state.cat === c ? 'on' : ''}"><span>${esc(c)}</span><span class="n">${counts.get(c)}</span></li>`).join('');
+    const gCount = new Map(); const sub = new Map(); // група → (категорія постачальника → кількість)
+    list.forEach((p) => {
+      gCount.set(p.group, (gCount.get(p.group) || 0) + 1);
+      if (!sub.has(p.group)) sub.set(p.group, new Map());
+      const m = sub.get(p.group); m.set(p.category, (m.get(p.category) || 0) + 1);
+    });
+    if (state.group && !gCount.has(state.group)) { state.group = ''; state.cat = ''; }
+    const subs = state.group ? [...sub.get(state.group)].filter(([c]) => c && c !== 'Без категорії').sort((a, b) => b[1] - a[1]) : [];
+    if (state.cat && !subs.some(([c]) => c === state.cat)) state.cat = '';
+    $('#cats').innerHTML = `<li data-group="" class="${state.group ? '' : 'on'}"><span>Усі товари</span><span class="n">${list.length}</span></li>` +
+      Groups.GROUPS.filter((g) => gCount.has(g)).map((g) => {
+        const on = state.group === g;
+        return `<li data-group="${esc(g)}" class="grp ${on && !state.cat ? 'on' : ''} ${on ? 'open' : ''}"><span>${esc(g)}</span><span class="n">${gCount.get(g)}</span></li>` +
+          (on && subs.length > 1 ? subs.map(([c, n]) => `<li data-group="${esc(g)}" data-cat="${esc(c)}" class="subcat ${state.cat === c ? 'on' : ''}"><span>${esc(c)}</span><span class="n">${n}</span></li>`).join('') : '');
+      }).join('');
   }
 
   function filtered() {
     const q = state.q.trim().toLowerCase().split(/\s+/).filter(Boolean);
     let list = activeProducts().filter((p) =>
+      (!state.group || p.group === state.group) &&
       (!state.cat || p.category === state.cat) &&
       (!state.fav || fav.has(pkey(p))) &&
       (!state.photo || p.image) &&
@@ -90,6 +102,8 @@
     return list;
   }
 
+  // одиниця ціни: лише коротке значення (шт, кг, л…); «24 шт/ящ» з колонки пакування — не одиниця
+  const unitOf = (p) => { const u = String(p.unit || '').trim().toLowerCase().replace(/\.$/, ''); return /^(шт|кг|г|л|мл|уп|пач|бут|бан|пак|ящ)[а-яіїє]*$/.test(u) && u.length <= 6 ? u : 'шт'; };
   const NOPHOTO = `<div class="nophoto"><svg viewBox="0 0 24 24" width="42" height="42"><rect x="3" y="5" width="18" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="1.5"/><circle cx="9" cy="10" r="1.8" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M4 17l5-4 4 3 3-2 4 3" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M3 3l18 18" stroke="currentColor" stroke-width="1.5"/></svg>Немає фото</div>`;
 
   function imgSrc(p) {
@@ -102,7 +116,7 @@
   function cardHtml(p) {
     const src = imgSrc(p);
     const base = priceUah(p);
-    const unit = esc(p.unit || 'шт');
+    const unit = esc(unitOf(p));
     const box = p.perBox ? `<span class="box"><svg viewBox="0 0 24 24" width="14" height="14"><path d="M3 7l9-4 9 4v10l-9 4-9-4z M3 7l9 4 9-4 M12 11v10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>${p.perBox} шт/ящ</span>` : '';
     const meta = [p.sku && `арт. ${esc(p.sku)}`, p.barcode && esc(p.barcode), p.weight && esc(p.weight)].filter(Boolean).map((x) => `<span>${x}</span>`).join('');
     const old = p.oldPrice != null ? `<s>${fmt(Math.round((p.currency === 'EUR' ? p.oldPrice * settings.eur : p.oldPrice) * settings.k1 * 100) / 100)}</s>` : '';
@@ -161,7 +175,7 @@
     const list = filtered();
     const has = state.sources.length > 0;
     $('#empty').hidden = has;
-    $('#title').innerHTML = (state.cat ? esc(state.cat) : 'Каталог') + (has ? `<small>${list.length} товарів</small>` : '');
+    $('#title').innerHTML = esc(state.cat || state.group || 'Каталог') + (has ? `<small>${list.length} товарів</small>` : '');
     const grid = $('#grid');
     if (!append) cardIdx.clear();
     if (append) {
@@ -218,6 +232,22 @@
     } finally { clearTimeout(t); }
   }
 
+  // категорії постачальника (з прикладами товарів) → загальні групи; вебхук price-groups поруч із price-analyze
+  async function askGroups(fileName, products) {
+    const cats = new Map();
+    for (const p of products) { if (!cats.has(p.category)) cats.set(p.category, []); const a = cats.get(p.category); if (a.length < 4) a.push(p.name.slice(0, 80)); }
+    const ctrl = new AbortController(); const t = setTimeout(() => ctrl.abort(), 90000);
+    try {
+      const r = await fetch(settings.hook.replace(/price-analyze\/?$/, 'price-groups'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: ctrl.signal,
+        body: JSON.stringify({ fileName, groups: Groups.GROUPS, categories: [...cats].map(([name, samples]) => ({ name, samples })) }) });
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      let d = await r.json(); if (Array.isArray(d)) d = d[0];
+      const map = {}; for (const x of (d && d.map) || []) if (x && x.category && Groups.GROUPS.includes(x.group)) map[x.category] = x.group;
+      if (!Object.keys(map).length) throw new Error('порожня відповідь');
+      return map;
+    } finally { clearTimeout(t); }
+  }
+
   async function processFile(file, saved) {
     const id = saved ? saved.id : `f${Date.now().toString(36)}`;
     let buf = saved ? saved.buf : null;
@@ -247,12 +277,17 @@
         }
       }
       books.set(id, { book, imgUrls });
-      const src = { id, fileName: saved ? saved.fileName : file.name, mode, mapping, products, categories };
+      let groupMap = saved && saved.groupMap;
+      if (!groupMap && !saved && settings.useAi && settings.hook) {
+        const s5 = step('AI зводить категорії в загальні групи');
+        try { groupMap = await askGroups(file.name, products); s5.ok(Object.keys(groupMap).length + ' категорій'); } catch (e) { s5.warn('не вдалось: ' + e.message + ' → за правилами'); }
+      }
+      const src = { id, fileName: saved ? saved.fileName : file.name, mode, mapping, products, categories, groupMap };
       state.sources = state.sources.filter((x) => x.id !== id).concat(src);
       if (!saved) {
         s4.ok(`${products.length} товарів, ${products.filter((p) => p.image).length} з фото`);
-        await idb.put({ id, fileName: src.fileName, buf, mapping, mode, at: Date.now() }).catch(() => {});
-        state.cat = ''; state.shown = PAGE;
+        await idb.put({ id, fileName: src.fileName, buf, mapping, mode, groupMap, at: Date.now() }).catch(() => {});
+        state.group = ''; state.cat = ''; state.shown = PAGE;
         setTimeout(() => $('#dlgUpload').close(), 900);
       }
       renderAll();
@@ -371,7 +406,7 @@
   $('#fPrice').onchange = (e) => { state.priced = e.target.checked; state.shown = PAGE; renderGrid(); };
   $('#sort').onchange = (e) => { state.sort = e.target.value; renderGrid(); };
   $('#more').onclick = () => { state.shown += PAGE; renderGrid(1); };
-  $('#cats').onclick = (e) => { const li = e.target.closest('li'); if (!li) return; state.cat = li.dataset.cat; state.shown = PAGE; renderCats(); renderGrid(); window.scrollTo({ top: 0, behavior: 'smooth' }); };
+  $('#cats').onclick = (e) => { const li = e.target.closest('li'); if (!li) return; state.group = li.dataset.group || ''; state.cat = li.dataset.cat || ''; state.shown = PAGE; renderCats(); renderGrid(); window.scrollTo({ top: 0, behavior: 'smooth' }); };
   $('#sources').onclick = async (e) => {
     const del = e.target.closest('[data-del]');
     if (del) {

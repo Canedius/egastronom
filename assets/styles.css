@@ -214,3 +214,12 @@ button, input, select { font: inherit; color: inherit; }
 .form .client label:not(.chk) { grid-template-columns: 130px 1fr; }
 .form .client input { height: 34px; border: 1px solid var(--line2); border-radius: 8px; padding: 0 10px; background: var(--bg); }
 .form-actions { gap: 10px; }
+
+/* групи й підкатегорії */
+.cats li.grp { font-weight: 600; }
+.cats li.grp.open:not(.on) { color: var(--wine); }
+.cats li.subcat { padding: 5px 10px 5px 22px; font-size: 12.5px; position: relative; }
+.cats li.subcat::before { content: ''; position: absolute; left: 12px; top: 50%; width: 5px; height: 1px; background: var(--muted); }
+.cats li.subcat span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pr span { white-space: nowrap; }
+.pr b { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
