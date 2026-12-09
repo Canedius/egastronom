@@ -132,7 +132,6 @@
       <div class="pic">${src ? `<img loading="lazy" src="${esc(src)}" alt="${esc(p.name)}">` : NOPHOTO}</div>
       <div class="body">
         <div class="name" title="${esc(p.name)}">${esc(p.name)}</div>
-        ${box}
         ${meta ? `<div class="meta">${meta}</div>` : ''}
         ${prices}
         <div class="buy">${buyHtml(p, k)}</div>
