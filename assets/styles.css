@@ -223,3 +223,5 @@ button, input, select { font: inherit; color: inherit; }
 .cats li.subcat span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pr span { white-space: nowrap; }
 .pr b { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.more-wrap { flex-direction: column; align-items: center; gap: 8px; }
+#shownInfo { font-size: 12.5px; }

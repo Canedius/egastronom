@@ -186,7 +186,8 @@
     }
     watchImages(grid);
     $('#more').hidden = list.length <= state.shown;
-    $('#more').textContent = `Показати ще (${list.length - state.shown})`;
+    $('#more').textContent = `Показати ще ${Math.min(PAGE, list.length - state.shown)}`;
+    $('#shownInfo').textContent = list.length > state.shown ? `Показано ${state.shown} з ${list.length}` : '';
   }
 
   function renderMapping() {
