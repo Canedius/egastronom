@@ -405,7 +405,11 @@
   $('#fPrice').onchange = (e) => { state.priced = e.target.checked; state.shown = PAGE; renderGrid(); };
   $('#sort').onchange = (e) => { state.sort = e.target.value; renderGrid(); };
   $('#more').onclick = () => { state.shown += PAGE; renderGrid(1); };
-  $('#cats').onclick = (e) => { const li = e.target.closest('li'); if (!li) return; state.group = li.dataset.group || ''; state.cat = li.dataset.cat || ''; state.shown = PAGE; renderCats(); renderGrid(); window.scrollTo({ top: 0, behavior: 'smooth' }); };
+  // вибрана категорія живе в адресі (#Сири/Крем-сир): переживає перезавантаження, нею можна поділитись
+  const readHash = () => { const [g = '', c = ''] = decodeURIComponent(location.hash.slice(1)).split('/'); state.group = Groups.TAXONOMY[g] ? g : ''; state.cat = state.group && Groups.TAXONOMY[g].includes(c) ? c : ''; };
+  const writeHash = () => history.replaceState(null, '', state.group ? '#' + encodeURIComponent(state.group) + (state.cat ? '/' + encodeURIComponent(state.cat) : '') : location.pathname + location.search);
+  window.addEventListener('hashchange', () => { readHash(); state.shown = PAGE; renderCats(); renderGrid(); });
+  $('#cats').onclick = (e) => { const li = e.target.closest('li'); if (!li) return; state.group = li.dataset.group || ''; state.cat = li.dataset.cat || ''; state.shown = PAGE; writeHash(); renderCats(); renderGrid(); window.scrollTo({ top: 0, behavior: 'smooth' }); };
   $('#sources').onclick = async (e) => {
     const del = e.target.closest('[data-del]');
     if (del) {
@@ -481,7 +485,7 @@
         for (const s of cat.sources || []) state.sources.push(Object.assign({ mode: 'static' }, s));
       }
     } catch (e) { /* демо-каталогу немає — не страшно */ }
-    renderAll(); updateCounts();
+    readHash(); renderAll(); updateCounts();
     try { for (const rec of (await idb.all()).sort((a, b) => a.at - b.at)) await processFile(null, rec); } catch (e) { /* без IndexedDB */ }
   })();
 })();
