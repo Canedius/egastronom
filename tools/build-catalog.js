@@ -15,7 +15,7 @@ const P = require('../assets/parser.js');
   const { products, categories } = P.applyMapping(book, mapping);
 
   const root = path.join(__dirname, '..', 'data');
-  const slug = path.basename(file).replace(/\.[^.]+$/, '').replace(/[^\p{L}\p{N}]+/gu, '_').toLowerCase();
+  const slug = path.basename(file).normalize('NFC').replace(/\.[^.]+$/, '').replace(/[^\p{L}\p{N}]+/gu, '_').toLowerCase();
   const imgDir = path.join(root, 'img', slug);
   fs.rmSync(imgDir, { recursive: true, force: true });
   fs.mkdirSync(imgDir, { recursive: true });
