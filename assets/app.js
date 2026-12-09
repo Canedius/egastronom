@@ -55,7 +55,7 @@
 
   // ---------- джерела ----------
   // загальна група: перші слова назви → рішення AI по категорії → правила (assets/groups.js)
-  const withGroup = (p, s) => { p._src = s.id; if (!p.group) p.group = Groups.groupOf(p.name, p.category, s.groupMap); return p; };
+  const withGroup = (p, s) => { p._src = s.id; if (!p.group) Object.assign(p, Groups.classify(p.name, p.category, s.groupMap)); return p; };
   const allProducts = () => state.sources.flatMap((s) => s.products.map((p) => withGroup(p, s)));
   const activeProducts = () => (state.active === 'all' ? allProducts() : (state.sources.find((s) => s.id === state.active) || { products: [] }).products.map((p) => Object.assign(p, { _src: state.active })));
 
@@ -74,16 +74,16 @@
     list.forEach((p) => {
       gCount.set(p.group, (gCount.get(p.group) || 0) + 1);
       if (!sub.has(p.group)) sub.set(p.group, new Map());
-      const m = sub.get(p.group); m.set(p.category, (m.get(p.category) || 0) + 1);
+      const m = sub.get(p.group); if (p.sub) m.set(p.sub, (m.get(p.sub) || 0) + 1);
     });
     if (state.group && !gCount.has(state.group)) { state.group = ''; state.cat = ''; }
-    const subs = state.group ? [...sub.get(state.group)].filter(([c]) => c && c !== 'Без категорії').sort((a, b) => b[1] - a[1]) : [];
+    const subs = state.group ? Groups.TAXONOMY[state.group].filter((c) => sub.get(state.group).has(c)).map((c) => [c, sub.get(state.group).get(c)]) : [];
     if (state.cat && !subs.some(([c]) => c === state.cat)) state.cat = '';
     $('#cats').innerHTML = `<li data-group="" class="${state.group ? '' : 'on'}"><span>Усі товари</span><span class="n">${list.length}</span></li>` +
       Groups.GROUPS.filter((g) => gCount.has(g)).map((g) => {
         const on = state.group === g;
         return `<li data-group="${esc(g)}" class="grp ${on && !state.cat ? 'on' : ''} ${on ? 'open' : ''}"><span>${esc(g)}</span><span class="n">${gCount.get(g)}</span></li>` +
-          (on && subs.length > 1 ? subs.map(([c, n]) => `<li data-group="${esc(g)}" data-cat="${esc(c)}" class="subcat ${state.cat === c ? 'on' : ''}"><span>${esc(c)}</span><span class="n">${n}</span></li>`).join('') : '');
+          (on && subs.length ? subs.map(([c, n]) => `<li data-group="${esc(g)}" data-cat="${esc(c)}" class="subcat ${state.cat === c ? 'on' : ''}"><span>${esc(c)}</span><span class="n">${n}</span></li>`).join('') : '');
       }).join('');
   }
 
@@ -91,7 +91,7 @@
     const q = state.q.trim().toLowerCase().split(/\s+/).filter(Boolean);
     let list = activeProducts().filter((p) =>
       (!state.group || p.group === state.group) &&
-      (!state.cat || p.category === state.cat) &&
+      (!state.cat || p.sub === state.cat) &&
       (!state.fav || fav.has(pkey(p))) &&
       (!state.photo || p.image) &&
       (!state.priced || p.price != null) &&
@@ -238,10 +238,10 @@
     const ctrl = new AbortController(); const t = setTimeout(() => ctrl.abort(), 90000);
     try {
       const r = await fetch(settings.hook.replace(/price-analyze\/?$/, 'price-groups'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, signal: ctrl.signal,
-        body: JSON.stringify({ fileName, groups: Groups.GROUPS, categories: [...cats].map(([name, samples]) => ({ name, samples })) }) });
+        body: JSON.stringify({ fileName, taxonomy: Groups.TAXONOMY, categories: [...cats].map(([name, samples]) => ({ name, samples })) }) });
       if (!r.ok) throw new Error('HTTP ' + r.status);
       let d = await r.json(); if (Array.isArray(d)) d = d[0];
-      const map = {}; for (const x of (d && d.map) || []) if (x && x.category && Groups.GROUPS.includes(x.group)) map[x.category] = x.group;
+      const map = {}; for (const x of (d && d.map) || []) if (x && x.category && Groups.TAXONOMY[x.group]) map[x.category] = { group: x.group, sub: x.sub || '' };
       if (!Object.keys(map).length) throw new Error('порожня відповідь');
       return map;
     } finally { clearTimeout(t); }

@@ -15,7 +15,7 @@ const G = require('../assets/groups.js');
   const mapping = process.argv[3] ? JSON.parse(fs.readFileSync(process.argv[3], 'utf8')) : P.heuristicMapping(book);
   const { products, categories } = P.applyMapping(book, mapping);
   const groupMap = process.argv[4] ? JSON.parse(fs.readFileSync(process.argv[4], 'utf8')) : null; // {категорія: група} від AI
-  for (const p of products) p.group = G.groupOf(p.name, p.category, groupMap);
+  for (const p of products) Object.assign(p, G.classify(p.name, p.category, groupMap));
 
   const root = path.join(__dirname, '..', 'data');
   const slug = path.basename(file).normalize('NFC').replace(/\.[^.]+$/, '').replace(/[^\p{L}\p{N}]+/gu, '_').toLowerCase();
