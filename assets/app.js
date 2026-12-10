@@ -173,7 +173,7 @@
   function renderGrid(append = 0) {
     const list = filtered();
     const has = state.sources.length > 0;
-    $('#empty').hidden = has;
+    $('#empty').hidden = has || !document.body.classList.contains('admin');
     $('#title').innerHTML = esc(state.cat || state.group || 'Каталог') + (has ? `<small>${list.length} товарів</small>` : '');
     const grid = $('#grid');
     if (!append) cardIdx.clear();
@@ -310,7 +310,15 @@
   function toast(t) { const el = $('#toast'); el.textContent = t; el.hidden = false; clearTimeout(toast.t); toast.t = setTimeout(() => (el.hidden = true), 2600); }
 
   // ---------- події ----------
+  // адмін-режим (завантаження прайсів, налаштування): відкрити сайт з ?admin один раз — браузер запам'ятає; ?admin=off — вийти
+  const qs = new URLSearchParams(location.search);
+  if (qs.has('admin')) { if (qs.get('admin') === 'off') localStorage.removeItem('gc.admin'); else localStorage.setItem('gc.admin', '1'); }
+  const isAdmin = localStorage.getItem('gc.admin') === '1';
+  document.body.classList.toggle('admin', isAdmin);
+  $('#openUpload').hidden = !isAdmin; $('#openSettings').hidden = !isAdmin;
+
   function openUpload() {
+    if (!isAdmin) return;
     stepsEl.innerHTML = ''; stepsEl.hidden = true;
     $('#dlgUpload').showModal();
   }
@@ -321,14 +329,12 @@
   for (const el of [$('#drop'), $('#dropBig')]) {
     el.addEventListener('dragover', (e) => { e.preventDefault(); el.classList.add('over'); });
     el.addEventListener('dragleave', () => el.classList.remove('over'));
-    el.addEventListener('drop', (e) => { e.preventDefault(); el.classList.remove('over'); if (!$('#dlgUpload').open) openUpload(); takeFiles(e.dataTransfer.files); });
+    el.addEventListener('drop', (e) => { e.preventDefault(); el.classList.remove('over'); if (!isAdmin) return; if (!$('#dlgUpload').open) openUpload(); takeFiles(e.dataTransfer.files); });
   }
   $('#dropBig').onclick = () => $('#file').click();
   document.addEventListener('dragover', (e) => e.preventDefault());
-  document.addEventListener('drop', (e) => { if (!e.target.closest('.drop')) { e.preventDefault(); if (e.dataTransfer.files.length) { openUpload(); takeFiles(e.dataTransfer.files); } } });
+  document.addEventListener('drop', (e) => { if (!e.target.closest('.drop')) { e.preventDefault(); if (isAdmin && e.dataTransfer.files.length) { openUpload(); takeFiles(e.dataTransfer.files); } } });
 
-  // шестерня прихована; налаштування — лише через ?admin в адресі
-  if (new URLSearchParams(location.search).has('admin')) $('#openSettings').hidden = false;
   $('#openSettings').onclick = () => {
     $('#sEur').value = settings.eur; $('#sK1').value = settings.k1; $('#sK10').value = settings.k10; $('#sTier').value = settings.tier;
     $('#sHook').value = settings.hook; $('#sUseAi').checked = settings.useAi;
