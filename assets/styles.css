@@ -225,3 +225,6 @@ button, input, select { font: inherit; color: inherit; }
 .pr b { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .more-wrap { flex-direction: column; align-items: center; gap: 8px; }
 #shownInfo { font-size: 12.5px; }
+.form label:has(input[type=password]) { grid-template-columns: 1fr; gap: 4px; }
+.form input[type=password] { height: 34px; border: 1px solid var(--line2); border-radius: 8px; padding: 0 10px; background: var(--bg); }
+#eurAuto { margin-top: -4px; }

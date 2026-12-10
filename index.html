@@ -4,13 +4,13 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>egastronom — каталог товарів</title>
-  <link rel="icon" href="assets/favicon.ico?v=202612101752">
-  <link rel="apple-touch-icon" href="assets/favicon.png?v=202612101752">
+  <link rel="icon" href="assets/favicon.ico?v=202612101756">
+  <link rel="apple-touch-icon" href="assets/favicon.png?v=202612101756">
   <meta name="theme-color" content="#8a1c2b">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;700&family=Playfair+Display:wght@700&family=Oswald:wght@400;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="assets/styles.css?v=202612101752">
+  <link rel="stylesheet" href="assets/styles.css?v=202612101756">
 </head>
 <body>
 
@@ -93,7 +93,8 @@
     <div class="form">
       <fieldset>
         <legend>Ціни</legend>
-        <label>Курс євро, грн <input type="number" step="0.01" min="0" id="sEur"></label>
+        <label>Курс євро (запасний), грн <input type="number" step="0.01" min="0" id="sEur"></label>
+        <small class="muted" id="eurAuto"></small>
         <label>«Ціна від 1 ящ» = прайс × <input type="number" step="0.01" min="0" id="sK1"></label>
         <label>«Ціна від 10 ящ» = прайс × <input type="number" step="0.01" min="0" id="sK10"></label>
         <label>Поріг другої ціни, ящиків <input type="number" step="1" min="1" id="sTier"></label>
@@ -102,6 +103,11 @@
         <legend>AI-аналіз (n8n)</legend>
         <label>Webhook URL <input type="url" id="sHook" placeholder="https://…/webhook/price-analyze"></label>
         <label class="chk"><input type="checkbox" id="sUseAi"> аналізувати через AI (інакше — локально)</label>
+      </fieldset>
+      <fieldset>
+        <legend>Публікація на сайт</legend>
+        <label>Токен GitHub <input type="password" id="sGh" autocomplete="off" placeholder="github_pat_…"></label>
+        <small class="muted">Fine-grained токен лише на репозиторій Canedius/egastronom, право Contents: Read and write. Зберігається тільки в цьому браузері. Без токена прайс видно лише вам.</small>
       </fieldset>
       <fieldset>
         <legend>Завантажені прайси</legend>
@@ -143,8 +149,9 @@
 
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
-  <script src="assets/parser.js?v=202612101752"></script>
-  <script src="assets/groups.js?v=202612101752"></script>
-  <script src="assets/app.js?v=202612101752"></script>
+  <script src="assets/parser.js?v=202612101756"></script>
+  <script src="assets/publish.js?v=202612101756"></script>
+  <script src="assets/groups.js?v=202612101756"></script>
+  <script src="assets/app.js?v=202612101756"></script>
 </body>
 </html>

@@ -1,0 +1,134 @@
+{
+  "name": "Курс € для egastronom (minfin Львів, сер. продаж + 0,50)",
+  "nodes": [
+    {
+      "id": "wh",
+      "name": "Webhook eur-rate",
+      "webhookId": "3e7a9c51-6b2d-4f80-a1c4-9d2e5f7b8c60",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "httpMethod": "GET",
+        "path": "eur-rate",
+        "responseMode": "responseNode",
+        "options": {
+          "allowedOrigins": "*"
+        }
+      }
+    },
+    {
+      "id": "http",
+      "name": "minfin: аукціон EUR Львів",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        220,
+        0
+      ],
+      "onError": "continueErrorOutput",
+      "notes": "Why HTTP: у minfin немає API/вузла — читаємо сторінку аукціону",
+      "parameters": {
+        "url": "https://minfin.com.ua/ua/currency/auction/eur/buy/lvov/",
+        "options": {
+          "response": {
+            "response": {
+              "responseFormat": "text",
+              "outputPropertyName": "html"
+            }
+          },
+          "timeout": 20000
+        },
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "User-Agent",
+              "value": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/131 Safari/537.36"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "ok",
+      "name": "Відповісти курсом",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        460,
+        -80
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ (() => { const m = String($json.html || '').match(/Середній продаж<\\/div><span[^>]*>\\s*([\\d]+[.,]\\d+)/); const avg = m ? Number(m[1].replace(',', '.')) : null; return JSON.stringify(avg ? { rate: Math.round((avg + 0.5) * 100) / 100, avgSell: avg, markup: 0.5, source: 'minfin.com.ua Львів, середній продаж', at: $now.toISO() } : { error: 'не знайшов середній продаж на minfin' }); })() }}",
+        "options": {
+          "responseCode": 200,
+          "responseHeaders": {
+            "entries": [
+              {
+                "name": "Cache-Control",
+                "value": "public, max-age=900"
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "id": "err",
+      "name": "minfin недоступний → 502",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        460,
+        100
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ JSON.stringify({ error: 'minfin недоступний' }) }}",
+        "options": {
+          "responseCode": 502
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Webhook eur-rate": {
+      "main": [
+        [
+          {
+            "node": "minfin: аукціон EUR Львів",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "minfin: аукціон EUR Львів": {
+      "main": [
+        [
+          {
+            "node": "Відповісти курсом",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "minfin недоступний → 502",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "timezone": "Europe/Kyiv",
+    "executionOrder": "v1"
+  }
+}

@@ -47,9 +47,22 @@
 
   // ---------- ціни ----------
   const fmt = (n) => n.toLocaleString('uk-UA', { minimumFractionDigits: n % 1 ? 2 : 0, maximumFractionDigits: 2 });
+  // курс €: minfin (Львів, середній продаж) + 0,50 через n8n eur-rate; ручний з налаштувань — запасний
+  let autoEur = null;
+  const eurRate = () => autoEur || settings.eur;
+  async function loadEur() {
+    const c = JSON.parse(localStorage.getItem('gc.eur') || 'null');
+    if (c && Date.now() - c.t < 15 * 60e3) { autoEur = c.rate; return; }
+    try {
+      const r = await fetch(settings.hook.replace(/price-analyze\/?$/, 'eur-rate'));
+      const d = await r.json();
+      if (d && d.rate > 0) { autoEur = d.rate; localStorage.setItem('gc.eur', JSON.stringify({ rate: d.rate, avg: d.avgSell, t: Date.now() })); }
+    } catch (e) { if (c) autoEur = c.rate; }
+  }
+
   function priceUah(p) {
     if (p.price == null) return null;
-    return p.currency === 'EUR' ? p.price * settings.eur : p.price;
+    return p.currency === 'EUR' ? p.price * eurRate() : p.price;
   }
   const tierPrice = (p, boxes) => { const b = priceUah(p); if (b == null) return null; return Math.round(b * (boxes >= settings.tier ? settings.k10 : settings.k1) * 100) / 100; };
 
@@ -64,7 +77,7 @@
     el.innerHTML = state.sources.length
       ? state.sources.map((s) => `<li><span class="src-tag ${s.mode === 'ai' ? 'ai' : ''}">${s.mode === 'ai' ? 'AI' : s.mode === 'static' ? 'демо' : 'лок'}</span>
           <span class="src-name" title="${esc(s.fileName)}">${esc(s.fileName.replace(/\.xlsx?$/i, ''))}</span><span class="n">${s.products.length}</span>
-          ${s.mode === 'static' ? '' : `<button type="button" class="del" data-del="${esc(s.id)}" title="Прибрати">×</button>`}</li>`).join('')
+          ${s.mode === 'static' ? (settings.ghToken ? `<button type="button" class="del" data-unpub="${esc(s.id)}" title="Прибрати з сайту">×</button>` : '') : `<button type="button" class="del" data-del="${esc(s.id)}" title="Прибрати">×</button>`}</li>`).join('')
       : '<li class="muted">Ще нічого не завантажено</li>';
   }
 
@@ -119,7 +132,7 @@
     const unit = esc(unitOf(p));
     const box = p.perBox ? `<span class="box"><svg viewBox="0 0 24 24" width="14" height="14"><path d="M3 7l9-4 9 4v10l-9 4-9-4z M3 7l9 4 9-4 M12 11v10" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/></svg>${p.perBox} шт/ящ</span>` : '';
     const meta = [p.sku && `арт. ${esc(p.sku)}`, p.barcode && esc(p.barcode), p.weight && esc(p.weight)].filter(Boolean).map((x) => `<span>${x}</span>`).join('');
-    const old = p.oldPrice != null ? `<s>${fmt(Math.round((p.currency === 'EUR' ? p.oldPrice * settings.eur : p.oldPrice) * settings.k1 * 100) / 100)}</s>` : '';
+    const old = p.oldPrice != null ? `<s>${fmt(Math.round((p.currency === 'EUR' ? p.oldPrice * eurRate() : p.oldPrice) * settings.k1 * 100) / 100)}</s>` : '';
     const prices = base == null
       ? `<div class="prices"><span class="ask">${esc(p.priceText && !/^\d/.test(p.priceText) ? p.priceText : 'Ціну уточнюйте')}</span></div>`
       : `<div class="prices">
@@ -214,7 +227,7 @@
   function step(text) {
     stepsEl.hidden = false;
     const li = document.createElement('li'); li.className = 'run'; li.textContent = text; stepsEl.appendChild(li);
-    return { ok: (note) => { li.className = 'ok'; if (note) li.insertAdjacentHTML('beforeend', `<small>${esc(note)}</small>`); }, warn: (note) => { li.className = 'warn'; li.insertAdjacentHTML('beforeend', `<small>${esc(note)}</small>`); }, err: (note) => { li.className = 'err'; li.insertAdjacentHTML('beforeend', `<small>${esc(note)}</small>`); } };
+    return { note: (t) => { let sm = li.querySelector('small'); if (!sm) { sm = document.createElement('small'); li.appendChild(sm); } sm.textContent = t; }, ok: (note) => { li.className = 'ok'; li.querySelectorAll('small').forEach((x) => x.remove()); if (note) li.insertAdjacentHTML('beforeend', `<small>${esc(note)}</small>`); }, warn: (note) => { li.className = 'warn'; li.querySelectorAll('small').forEach((x) => x.remove()); li.insertAdjacentHTML('beforeend', `<small>${esc(note)}</small>`); }, err: (note) => { li.className = 'err'; li.querySelectorAll('small').forEach((x) => x.remove()); li.insertAdjacentHTML('beforeend', `<small>${esc(note)}</small>`); } };
   }
 
   async function askAi(fileName, book) {
@@ -287,8 +300,19 @@
       if (!saved) {
         s4.ok(`${products.length} товарів, ${products.filter((p) => p.image).length} з фото`);
         await idb.put({ id, fileName: src.fileName, buf, mapping, mode, groupMap, at: Date.now() }).catch(() => {});
+        if (settings.ghToken) {
+          const s6 = step('Публікую на сайт для клієнтів');
+          try {
+            products.forEach((p) => Object.assign(p, Groups.classify(p.name, p.category, groupMap)));
+            const res = await Publisher.publishSource(settings.ghToken, { fileName: src.fileName, products, categories }, (p) => book.getImage(p.image.path), (t) => s6.note(t));
+            s6.ok((res.replaced ? `оновлено «${res.replaced}» (збіглось ${res.matched} поз.)` : 'новий постачальник') + ` · ${res.count} товарів, нових фото ${res.uploaded}`);
+            await idb.del(id).catch(() => {}); // тепер він на сайті — локальна копія не потрібна, інакше буде дубль
+            state.sources = state.sources.filter((x) => x.id !== res.id);
+            toast('Опубліковано. Клієнти побачать оновлення приблизно за хвилину.');
+          } catch (e) { s6.err(e.message + ' — прайс лишився лише у цьому браузері'); }
+        }
         state.group = ''; state.cat = ''; state.shown = PAGE;
-        setTimeout(() => $('#dlgUpload').close(), 900);
+        if (!settings.ghToken) setTimeout(() => $('#dlgUpload').close(), 900);
       }
       renderAll();
     } catch (e) {
@@ -336,13 +360,13 @@
   document.addEventListener('drop', (e) => { if (!e.target.closest('.drop')) { e.preventDefault(); if (isAdmin && e.dataTransfer.files.length) { openUpload(); takeFiles(e.dataTransfer.files); } } });
 
   $('#openSettings').onclick = () => {
-    $('#sEur').value = settings.eur; $('#sK1').value = settings.k1; $('#sK10').value = settings.k10; $('#sTier').value = settings.tier;
-    $('#sHook').value = settings.hook; $('#sUseAi').checked = settings.useAi;
+    $('#sEur').value = settings.eur; $('#eurAuto').textContent = autoEur ? `зараз авто: ${fmt(autoEur)} (minfin, сер. продаж + 0,50); ручний — лише якщо minfin недоступний` : 'авто-курс недоступний — діє ручний'; $('#sK1').value = settings.k1; $('#sK10').value = settings.k10; $('#sTier').value = settings.tier;
+    $('#sGh').value = settings.ghToken || ''; $('#sHook').value = settings.hook; $('#sUseAi').checked = settings.useAi;
     $('#dlgSettings').showModal();
   };
   $('#saveSettings').onclick = () => {
     settings.eur = +$('#sEur').value || DEF.eur; settings.k1 = +$('#sK1').value || DEF.k1; settings.k10 = +$('#sK10').value || DEF.k10;
-    settings.tier = Math.max(1, Math.floor(+$('#sTier').value || DEF.tier)); settings.hook = $('#sHook').value.trim(); settings.useAi = $('#sUseAi').checked;
+    settings.tier = Math.max(1, Math.floor(+$('#sTier').value || DEF.tier)); settings.hook = $('#sHook').value.trim(); settings.ghToken = $('#sGh').value.trim(); settings.useAi = $('#sUseAi').checked;
     saveSettings(); $('#dlgSettings').close(); renderGrid(); toast('Збережено');
   };
 
@@ -418,6 +442,13 @@
   window.addEventListener('hashchange', () => { readHash(); state.shown = PAGE; renderCats(); renderGrid(); });
   $('#cats').onclick = (e) => { const li = e.target.closest('li'); if (!li) return; state.group = li.dataset.group || ''; state.cat = li.dataset.cat || ''; state.shown = PAGE; writeHash(); renderCats(); renderGrid(); window.scrollTo({ top: 0, behavior: 'smooth' }); };
   $('#sources').onclick = async (e) => {
+    const un = e.target.closest('[data-unpub]');
+    if (un) {
+      const s = state.sources.find((x) => x.id === un.dataset.unpub);
+      if (!s || !confirm(`Прибрати «${s.fileName}» з сайту для всіх клієнтів?`)) return;
+      try { un.disabled = true; await Publisher.unpublishSource(settings.ghToken, s.id); state.sources = state.sources.filter((x) => x.id !== s.id); renderAll(); toast('Прибрано з сайту'); } catch (err) { un.disabled = false; toast('Не вдалось: ' + err.message); }
+      return;
+    }
     const del = e.target.closest('[data-del]');
     if (del) {
       const id = del.dataset.del; const b = books.get(id);
@@ -493,6 +524,7 @@
       }
     } catch (e) { /* демо-каталогу немає — не страшно */ }
     readHash(); renderAll(); updateCounts();
+    loadEur().then(() => { if (autoEur) renderGrid(); });
     try { for (const rec of (await idb.all()).sort((a, b) => a.at - b.at)) await processFile(null, rec); } catch (e) { /* без IndexedDB */ }
   })();
 })();
