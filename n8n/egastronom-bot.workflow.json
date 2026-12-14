@@ -1,60 +1,403 @@
 {
   "name": "egastronom-bot (прайси з Telegram → сайт)",
   "nodes": [
-    { "id": "6f1c2a10-1b2c-4d3e-8f40-0a1b2c3d4e01", "name": "Telegram: повідомлення боту", "type": "n8n-nodes-base.telegramTrigger", "typeVersion": 1.5, "position": [0, 0], "webhookId": "7a2d3e4f-5b6c-4d7e-9f80-1a2b3c4d5e01",
-      "parameters": { "updates": ["message"], "additionalFields": {} } },
-    { "id": "6f1c2a10-1b2c-4d3e-8f40-0a1b2c3d4e02", "name": "Дозволений користувач?", "type": "n8n-nodes-base.if", "typeVersion": 2.2, "position": [220, 0],
+    {
+      "id": "6f1c2a10-1b2c-4d3e-8f40-0a1b2c3d4e01",
+      "name": "Telegram: повідомлення боту",
+      "type": "n8n-nodes-base.telegramTrigger",
+      "typeVersion": 1.5,
+      "position": [
+        0,
+        0
+      ],
+      "webhookId": "7a2d3e4f-5b6c-4d7e-9f80-1a2b3c4d5e01",
+      "parameters": {
+        "updates": [
+          "message"
+        ],
+        "additionalFields": {}
+      }
+    },
+    {
+      "id": "6f1c2a10-1b2c-4d3e-8f40-0a1b2c3d4e02",
+      "name": "Дозволений користувач?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        220,
+        0
+      ],
       "notes": "Список Telegram ID, яким можна кидати прайси. Невідомим бот відповідає їхнім ID — додай його сюди.",
-      "parameters": { "conditions": { "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "loose", "version": 2 },
-        "conditions": [ { "id": "c1", "leftValue": "={{ [].includes($json.message.from.id) }}", "rightValue": "", "operator": { "type": "boolean", "operation": "true", "singleValue": true } } ],
-        "combinator": "and" }, "options": {} } },
-    { "id": "6f1c2a10-1b2c-4d3e-8f40-0a1b2c3d4e03", "name": "Це xlsx?", "type": "n8n-nodes-base.if", "typeVersion": 2.2, "position": [440, -100],
-      "parameters": { "conditions": { "options": { "caseSensitive": false, "leftValue": "", "typeValidation": "loose", "version": 2 },
-        "conditions": [ { "id": "c2", "leftValue": "={{ $json.message.document?.file_name ?? '' }}", "rightValue": "\\.xlsx?$", "operator": { "type": "string", "operation": "regex" } } ],
-        "combinator": "and" }, "options": {} } },
-    { "id": "6f1c2a10-1b2c-4d3e-8f40-0a1b2c3d4e04", "name": "GitHub: запустити обробку", "type": "n8n-nodes-base.httpRequest", "typeVersion": 4.2, "position": [660, -200], "onError": "continueErrorOutput",
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "c1",
+              "leftValue": "={{ [].includes($json.message.from.id) }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "6f1c2a10-1b2c-4d3e-8f40-0a1b2c3d4e03",
+      "name": "Це xlsx?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        440,
+        -100
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": false,
+            "leftValue": "",
+            "typeValidation": "loose",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "c2",
+              "leftValue": "={{ $json.message.document?.file_name ?? '' }}",
+              "rightValue": "\\.xlsx?$",
+              "operator": {
+                "type": "string",
+                "operation": "regex"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "6f1c2a10-1b2c-4d3e-8f40-0a1b2c3d4e04",
+      "name": "GitHub: запустити обробку",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        660,
+        -200
+      ],
+      "onError": "continueErrorOutput",
       "notes": "Why HTTP: вузол GitHub не має repository_dispatch. Запускає Action bot-ingest у Canedius/egastronom.",
-      "parameters": { "method": "POST", "url": "https://api.github.com/repos/Canedius/egastronom/dispatches", "authentication": "predefinedCredentialType", "nodeCredentialType": "githubApi",
-        "sendBody": true, "specifyBody": "json",
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.github.com/repos/Canedius/egastronom/dispatches",
+        "authentication": "predefinedCredentialType",
+        "nodeCredentialType": "githubApi",
+        "sendBody": true,
+        "specifyBody": "json",
         "jsonBody": "={{ JSON.stringify({ event_type: 'bot-price', client_payload: { file_id: $json.message.document.file_id, chat_id: String($json.message.chat.id), file_name: $json.message.document.file_name } }) }}",
-        "options": {} } },
-    { "id": "6f1c2a10-1b2c-4d3e-8f40-0a1b2c3d4e05", "name": "Відповідь: прийняв", "type": "n8n-nodes-base.telegram", "typeVersion": 1.2, "position": [880, -280],
-      "parameters": { "chatId": "={{ $('Telegram: повідомлення боту').item.json.message.chat.id }}",
+        "options": {}
+      }
+    },
+    {
+      "id": "6f1c2a10-1b2c-4d3e-8f40-0a1b2c3d4e05",
+      "name": "Відповідь: прийняв",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        880,
+        -280
+      ],
+      "parameters": {
+        "chatId": "={{ $('Telegram: повідомлення боту').item.json.message.chat.id }}",
         "text": "=📥 Прийняв «{{ $('Telegram: повідомлення боту').item.json.message.document.file_name }}». Обробляю — результат напишу за 1–3 хв.",
-        "additionalFields": { "appendAttribution": false } } },
-    { "id": "6f1c2a10-1b2c-4d3e-8f40-0a1b2c3d4e06", "name": "Відповідь: не запустилось", "type": "n8n-nodes-base.telegram", "typeVersion": 1.2, "position": [880, -120],
-      "parameters": { "chatId": "={{ $('Telegram: повідомлення боту').item.json.message.chat.id }}",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      }
+    },
+    {
+      "id": "6f1c2a10-1b2c-4d3e-8f40-0a1b2c3d4e06",
+      "name": "Відповідь: не запустилось",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        880,
+        -120
+      ],
+      "parameters": {
+        "chatId": "={{ $('Telegram: повідомлення боту').item.json.message.chat.id }}",
         "text": "=❌ Не вдалось запустити обробку: {{ $json.error?.message ?? 'помилка GitHub' }}",
-        "additionalFields": { "appendAttribution": false } } },
-    { "id": "6f1c2a10-1b2c-4d3e-8f40-0a1b2c3d4e07", "name": "Відповідь: як користуватись", "type": "n8n-nodes-base.telegram", "typeVersion": 1.2, "position": [660, 0],
-      "parameters": { "chatId": "={{ $json.message.chat.id }}",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      }
+    },
+    {
+      "id": "6f1c2a10-1b2c-4d3e-8f40-0a1b2c3d4e07",
+      "name": "Відповідь: як користуватись",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        660,
+        0
+      ],
+      "parameters": {
+        "chatId": "={{ $json.message.chat.id }}",
         "text": "Надішли прайс файлом .xlsx — я опублікую його на сайті https://canedius.github.io/egastronom/\nЯкщо це новий прайс того ж постачальника, оновлю його позиції без дублів.",
-        "additionalFields": { "appendAttribution": false } } },
-    { "id": "6f1c2a10-1b2c-4d3e-8f40-0a1b2c3d4e08", "name": "Відповідь: доступ закрито", "type": "n8n-nodes-base.telegram", "typeVersion": 1.2, "position": [440, 120],
-      "parameters": { "chatId": "={{ $json.message.chat.id }}",
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      }
+    },
+    {
+      "id": "6f1c2a10-1b2c-4d3e-8f40-0a1b2c3d4e08",
+      "name": "Відповідь: доступ закрито",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        440,
+        120
+      ],
+      "parameters": {
+        "chatId": "={{ $json.message.chat.id }}",
         "text": "=Доступ закрито. Твій Telegram ID: {{ $json.message.from.id }} — передай його адміну.",
-        "additionalFields": { "appendAttribution": false } } },
-    { "id": "6f1c2a10-1b2c-4d3e-8f40-0a1b2c3d4e09", "name": "Webhook: файл для Action", "type": "n8n-nodes-base.webhook", "typeVersion": 2.1, "position": [0, 360], "webhookId": "7a2d3e4f-5b6c-4d7e-9f80-1a2b3c4d5e09",
-      "parameters": { "httpMethod": "GET", "path": "egastronom-bot-file", "authentication": "headerAuth", "responseMode": "responseNode", "options": {} } },
-    { "id": "6f1c2a10-1b2c-4d3e-8f40-0a1b2c3d4e10", "name": "Telegram: завантажити файл", "type": "n8n-nodes-base.telegram", "typeVersion": 1.2, "position": [220, 360], "onError": "continueErrorOutput",
-      "parameters": { "resource": "file", "fileId": "={{ $json.query.file_id }}", "download": true, "additionalFields": {} } },
-    { "id": "6f1c2a10-1b2c-4d3e-8f40-0a1b2c3d4e11", "name": "Віддати файл", "type": "n8n-nodes-base.respondToWebhook", "typeVersion": 1.4, "position": [440, 300],
-      "parameters": { "respondWith": "binary", "options": {} } },
-    { "id": "6f1c2a10-1b2c-4d3e-8f40-0a1b2c3d4e12", "name": "Файл не знайдено", "type": "n8n-nodes-base.respondToWebhook", "typeVersion": 1.4, "position": [440, 440],
-      "parameters": { "respondWith": "text", "responseBody": "file not found", "options": { "responseCode": 404 } } },
-    { "id": "6f1c2a10-1b2c-4d3e-8f40-0a1b2c3d4e13", "name": "Webhook: відповідь від Action", "type": "n8n-nodes-base.webhook", "typeVersion": 2.1, "position": [0, 620], "webhookId": "7a2d3e4f-5b6c-4d7e-9f80-1a2b3c4d5e13",
-      "parameters": { "httpMethod": "POST", "path": "egastronom-bot-reply", "authentication": "headerAuth", "options": {} } },
-    { "id": "6f1c2a10-1b2c-4d3e-8f40-0a1b2c3d4e14", "name": "Telegram: результат обробки", "type": "n8n-nodes-base.telegram", "typeVersion": 1.2, "position": [220, 620],
-      "parameters": { "chatId": "={{ $json.body.chat_id }}", "text": "={{ $json.body.text }}", "additionalFields": { "appendAttribution": false, "disable_web_page_preview": true } } }
+        "additionalFields": {
+          "appendAttribution": false
+        }
+      }
+    },
+    {
+      "id": "6f1c2a10-1b2c-4d3e-8f40-0a1b2c3d4e09",
+      "name": "Webhook: файл для Action",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        360
+      ],
+      "webhookId": "7a2d3e4f-5b6c-4d7e-9f80-1a2b3c4d5e09",
+      "parameters": {
+        "httpMethod": "GET",
+        "path": "egastronom-bot-file",
+        "authentication": "headerAuth",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "oXyUKkkqh8eWRoO2",
+          "name": "egastronom-bot key"
+        }
+      }
+    },
+    {
+      "id": "6f1c2a10-1b2c-4d3e-8f40-0a1b2c3d4e10",
+      "name": "Telegram: завантажити файл",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        220,
+        360
+      ],
+      "onError": "continueErrorOutput",
+      "parameters": {
+        "resource": "file",
+        "fileId": "={{ $json.query.file_id }}",
+        "download": true,
+        "additionalFields": {}
+      }
+    },
+    {
+      "id": "6f1c2a10-1b2c-4d3e-8f40-0a1b2c3d4e11",
+      "name": "Віддати файл",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        440,
+        300
+      ],
+      "parameters": {
+        "respondWith": "binary",
+        "options": {}
+      }
+    },
+    {
+      "id": "6f1c2a10-1b2c-4d3e-8f40-0a1b2c3d4e12",
+      "name": "Файл не знайдено",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        440,
+        440
+      ],
+      "parameters": {
+        "respondWith": "text",
+        "responseBody": "file not found",
+        "options": {
+          "responseCode": 404
+        }
+      }
+    },
+    {
+      "id": "6f1c2a10-1b2c-4d3e-8f40-0a1b2c3d4e13",
+      "name": "Webhook: відповідь від Action",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        620
+      ],
+      "webhookId": "7a2d3e4f-5b6c-4d7e-9f80-1a2b3c4d5e13",
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "egastronom-bot-reply",
+        "authentication": "headerAuth",
+        "options": {}
+      },
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "oXyUKkkqh8eWRoO2",
+          "name": "egastronom-bot key"
+        }
+      }
+    },
+    {
+      "id": "6f1c2a10-1b2c-4d3e-8f40-0a1b2c3d4e14",
+      "name": "Telegram: результат обробки",
+      "type": "n8n-nodes-base.telegram",
+      "typeVersion": 1.2,
+      "position": [
+        220,
+        620
+      ],
+      "parameters": {
+        "chatId": "={{ $json.body.chat_id }}",
+        "text": "={{ $json.body.text }}",
+        "additionalFields": {
+          "appendAttribution": false,
+          "disable_web_page_preview": true
+        }
+      }
+    }
   ],
   "connections": {
-    "Telegram: повідомлення боту": { "main": [[{ "node": "Дозволений користувач?", "type": "main", "index": 0 }]] },
-    "Дозволений користувач?": { "main": [[{ "node": "Це xlsx?", "type": "main", "index": 0 }], [{ "node": "Відповідь: доступ закрито", "type": "main", "index": 0 }]] },
-    "Це xlsx?": { "main": [[{ "node": "GitHub: запустити обробку", "type": "main", "index": 0 }], [{ "node": "Відповідь: як користуватись", "type": "main", "index": 0 }]] },
-    "GitHub: запустити обробку": { "main": [[{ "node": "Відповідь: прийняв", "type": "main", "index": 0 }], [{ "node": "Відповідь: не запустилось", "type": "main", "index": 0 }]] },
-    "Webhook: файл для Action": { "main": [[{ "node": "Telegram: завантажити файл", "type": "main", "index": 0 }]] },
-    "Telegram: завантажити файл": { "main": [[{ "node": "Віддати файл", "type": "main", "index": 0 }], [{ "node": "Файл не знайдено", "type": "main", "index": 0 }]] },
-    "Webhook: відповідь від Action": { "main": [[{ "node": "Telegram: результат обробки", "type": "main", "index": 0 }]] }
+    "Telegram: повідомлення боту": {
+      "main": [
+        [
+          {
+            "node": "Дозволений користувач?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Дозволений користувач?": {
+      "main": [
+        [
+          {
+            "node": "Це xlsx?",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Відповідь: доступ закрито",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Це xlsx?": {
+      "main": [
+        [
+          {
+            "node": "GitHub: запустити обробку",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Відповідь: як користуватись",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "GitHub: запустити обробку": {
+      "main": [
+        [
+          {
+            "node": "Відповідь: прийняв",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Відповідь: не запустилось",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook: файл для Action": {
+      "main": [
+        [
+          {
+            "node": "Telegram: завантажити файл",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Telegram: завантажити файл": {
+      "main": [
+        [
+          {
+            "node": "Віддати файл",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Файл не знайдено",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Webhook: відповідь від Action": {
+      "main": [
+        [
+          {
+            "node": "Telegram: результат обробки",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
   },
-  "settings": { "executionOrder": "v1" }
+  "settings": {
+    "executionOrder": "v1"
+  }
 }
