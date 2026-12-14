@@ -39,7 +39,7 @@
           "conditions": [
             {
               "id": "c1",
-              "leftValue": "={{ [].includes($json.message.from.id) }}",
+              "leftValue": "={{ [896730276].includes($json.message.from.id) }}",
               "rightValue": "",
               "operator": {
                 "type": "boolean",
