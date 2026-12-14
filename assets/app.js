@@ -336,7 +336,7 @@
   // ---------- події ----------
   // адмін-режим (завантаження прайсів, налаштування): відкрити сайт з ?admin один раз — браузер запам'ятає; ?admin=off — вийти
   // admin може стояти і після # (…/#Сири?admin) — шукаємо по всій адресі
-  const adm = decodeURIComponent(location.href).match(/[?&#/]admin(?:=(\w+))?(?:[&#/]|$)/);
+  const adm = decodeURIComponent(location.href).match(/[?&#/]admin(?:=(\w+))?(?![\wа-яіїєґ])/i);
   if (adm) { if (adm[1] === 'off') localStorage.removeItem('gc.admin'); else localStorage.setItem('gc.admin', '1'); }
   const isAdmin = localStorage.getItem('gc.admin') === '1';
   document.body.classList.toggle('admin', isAdmin);
@@ -438,7 +438,7 @@
   $('#sort').onchange = (e) => { state.sort = e.target.value; renderGrid(); };
   $('#more').onclick = () => { state.shown += PAGE; renderGrid(1); };
   // вибрана категорія живе в адресі (#Сири/Крем-сир): переживає перезавантаження, нею можна поділитись
-  const readHash = () => { const [g = '', c = ''] = decodeURIComponent(location.hash.slice(1)).replace(/[?&]admin(=\w+)?/, '').split('/'); state.group = Groups.TAXONOMY[g] ? g : ''; state.cat = state.group && Groups.TAXONOMY[g].includes(c) ? c : ''; };
+  const readHash = () => { const [g = '', c = ''] = decodeURIComponent(location.hash.slice(1)).replace(/[?&]admin(=\w+)?\W*$/i, '').split('/'); state.group = Groups.TAXONOMY[g] ? g : ''; state.cat = state.group && Groups.TAXONOMY[g].includes(c) ? c : ''; };
   const writeHash = () => history.replaceState(null, '', state.group ? '#' + encodeURIComponent(state.group) + (state.cat ? '/' + encodeURIComponent(state.cat) : '') : location.pathname + location.search);
   window.addEventListener('hashchange', () => { readHash(); state.shown = PAGE; renderCats(); renderGrid(); });
   $('#cats').onclick = (e) => { const li = e.target.closest('li'); if (!li) return; state.group = li.dataset.group || ''; state.cat = li.dataset.cat || ''; state.shown = PAGE; writeHash(); renderCats(); renderGrid(); window.scrollTo({ top: 0, behavior: 'smooth' }); };
