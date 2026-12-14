@@ -1,0 +1,32 @@
+# Прайс із Telegram-бота → сайт. Запускає n8n-воркфлоу «egastronom-bot» (eg-crm): POST /repos/Canedius/egastronom/dispatches {event_type:"bot-price"}.
+# Секрет BOT_KEY — спільний ключ з n8n (credential «egastronom-bot key»): ним Action забирає файл і шле відповідь у бот.
+name: Прайс з Telegram-бота
+run-name: Прайс з бота — ${{ github.event.client_payload.file_name }}
+
+on:
+  repository_dispatch:
+    types: [bot-price]   # client_payload: { file_id, chat_id, file_name }
+
+permissions:
+  contents: write
+
+jobs:
+  ingest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            assets
+            tools
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm install --no-audit --no-fund --loglevel=error
+      - run: node tools/bot-ingest.js
+        env:
+          FILE_ID: ${{ github.event.client_payload.file_id }}
+          CHAT_ID: ${{ github.event.client_payload.chat_id }}
+          FILE_NAME: ${{ github.event.client_payload.file_name }}
+          BOT_KEY: ${{ secrets.BOT_KEY }}
+          GITHUB_TOKEN: ${{ github.token }}
