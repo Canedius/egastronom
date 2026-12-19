@@ -116,5 +116,15 @@
     await commit(token, b, entries, `Прибрано прайс: ${s.fileName}`);
   }
 
-  root.Publisher = { publishSource, unpublishSource, keyOf };
+  // обнулити каталог: прибирає прайси всіх постачальників і їхні фото одним комітом (відновити можна з історії git)
+  async function clearAll(token) {
+    const b = await base(token);
+    const count = b.catalog.sources.reduce((a, s) => a + s.products.length, 0);
+    const entries = [...b.paths.keys()].filter((p) => p.startsWith('data/img/')).map((path) => ({ path, mode: '100644', type: 'blob', sha: null }));
+    entries.push({ path: 'data/catalog.json', mode: '100644', type: 'blob', content: JSON.stringify(Object.assign({}, b.catalog, { sources: [] })) });
+    await commit(token, b, entries, `Обнулено каталог: прибрано ${count} товарів`);
+    return { count };
+  }
+
+  root.Publisher = { publishSource, unpublishSource, clearAll, keyOf };
 })(typeof self !== 'undefined' ? self : this);

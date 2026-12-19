@@ -79,6 +79,7 @@
           <span class="src-name" title="${esc(s.fileName)}">${esc(s.fileName.replace(/\.xlsx?$/i, ''))}</span><span class="n">${s.products.length}</span>
           ${s.mode === 'static' ? (settings.ghToken ? `<button type="button" class="del" data-unpub="${esc(s.id)}" title="Прибрати з сайту">×</button>` : '') : `<button type="button" class="del" data-del="${esc(s.id)}" title="Прибрати">×</button>`}</li>`).join('')
       : '<li class="muted">Ще нічого не завантажено</li>';
+    $('#clearAll').hidden = !state.sources.length;
   }
 
   function renderCats() {
@@ -187,6 +188,7 @@
     const list = filtered();
     const has = state.sources.length > 0;
     $('#empty').hidden = has || !document.body.classList.contains('admin');
+    $('#emptyClient').hidden = has || document.body.classList.contains('admin');
     $('#title').innerHTML = esc(state.cat || state.group || 'Каталог') + (has ? `<small>${list.length} товарів</small>` : '');
     const grid = $('#grid');
     if (!append) cardIdx.clear();
@@ -457,6 +459,20 @@
       books.delete(id); state.sources = state.sources.filter((s) => s.id !== id); await idb.del(id).catch(() => {});
         renderAll();
     }
+  };
+  $('#clearAll').onclick = async () => {
+    const btn = $('#clearAll'); const onSite = state.sources.some((s) => s.mode === 'static');
+    if (onSite && !settings.ghToken) return toast('Спершу вставте токен GitHub і натисніть «Зберегти»');
+    const n = state.sources.reduce((a, s) => a + s.products.length, 0);
+    if (!confirm(`Прибрати з сайту ВСІ товари (${n}) усіх постачальників? Каталог для клієнтів буде порожній, доки не завантажите нові прайси.`)) return;
+    btn.disabled = true; btn.textContent = 'Обнуляю…';
+    try {
+      if (onSite) await Publisher.clearAll(settings.ghToken);
+      for (const [id, b] of books) { b.imgUrls.forEach((u) => URL.revokeObjectURL(u)); await idb.del(id).catch(() => {}); }
+      books.clear(); state.sources = []; state.group = ''; state.cat = ''; state.shown = PAGE; writeHash(); renderAll();
+      toast('Усі товари прибрано. Клієнти побачать зміни приблизно за хвилину.');
+    } catch (err) { toast('Не вдалось: ' + err.message); }
+    btn.disabled = false; btn.textContent = 'Обнулити всі товари';
   };
   $('#mappingBar').onchange = (e) => {
     const sel = e.target.closest('select[data-map]'); if (!sel) return;

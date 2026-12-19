@@ -4,13 +4,13 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>egastronom — каталог товарів</title>
-  <link rel="icon" href="assets/favicon.ico?v=202612141019">
-  <link rel="apple-touch-icon" href="assets/favicon.png?v=202612141019">
+  <link rel="icon" href="assets/favicon.ico?v=202612191044">
+  <link rel="apple-touch-icon" href="assets/favicon.png?v=202612191044">
   <meta name="theme-color" content="#8a1c2b">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;700&family=Playfair+Display:wght@700&family=Oswald:wght@400;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="assets/styles.css?v=202612141019">
+  <link rel="stylesheet" href="assets/styles.css?v=202612191044">
 </head>
 <body>
 
@@ -71,6 +71,8 @@
         </div>
       </div>
 
+      <p id="emptyClient" class="empty muted" hidden>Каталог оновлюється. Зазирніть трохи пізніше.</p>
+
       <div id="grid" class="grid"></div>
       <div class="more-wrap"><button class="btn btn-outline" id="more" hidden>Показати ще</button><span class="muted" id="shownInfo"></span></div>
     </section>
@@ -112,6 +114,7 @@
       <fieldset>
         <legend>Завантажені прайси</legend>
         <ul id="sources" class="src-list"></ul>
+        <button class="btn btn-danger" id="clearAll" type="button" hidden>Обнулити всі товари</button>
       </fieldset>
       <div class="form-actions"><button class="btn btn-teal" id="saveSettings" type="button">Зберегти</button></div>
     </div>
@@ -149,9 +152,9 @@
 
   <script src="https://cdn.sheetjs.com/xlsx-0.20.3/package/dist/xlsx.full.min.js"></script>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
-  <script src="assets/parser.js?v=202612141019"></script>
-  <script src="assets/publish.js?v=202612141019"></script>
-  <script src="assets/groups.js?v=202612141019"></script>
-  <script src="assets/app.js?v=202612141019"></script>
+  <script src="assets/parser.js?v=202612191044"></script>
+  <script src="assets/publish.js?v=202612191044"></script>
+  <script src="assets/groups.js?v=202612191044"></script>
+  <script src="assets/app.js?v=202612191044"></script>
 </body>
 </html>
